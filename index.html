@@ -1,0 +1,1481 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BF-DBMS — SQL Edition</title>
+<link href="https://fonts.googleapis.com/css2?family=Courier+Prime:wght@400;700&family=Black+Ops+One&family=Oswald:wght@400;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.2/sql-wasm.js"></script>
+<style>
+* { margin:0; padding:0; box-sizing:border-box; }
+body { background:#0e0c09; color:#ffcc44; font-family:'Courier Prime',monospace; min-height:100vh; }
+body::before { content:''; position:fixed; inset:0; background:repeating-linear-gradient(0deg,transparent 0px,transparent 3px,rgba(0,0,0,0.08) 3px,rgba(0,0,0,0.08) 4px); pointer-events:none; z-index:9999; }
+
+::-webkit-scrollbar { width:5px; height:5px; }
+::-webkit-scrollbar-track { background:#0e0c09; }
+::-webkit-scrollbar-thumb { background:#3a1e04; }
+::-webkit-scrollbar-thumb:hover { background:#7a4a08; }
+
+/* ── TOPBAR ── */
+.topbar { display:flex; align-items:center; justify-content:space-between; padding:0 24px; height:52px; border-bottom:1px solid #2a1503; background:#0a0805; position:sticky; top:0; z-index:100; }
+.logo { font-family:'Black Ops One',sans-serif; font-size:20px; letter-spacing:0.12em; color:#ffcc44; text-shadow:0 0 20px rgba(255,204,68,0.3); }
+.logo span { font-size:11px; color:#ffcc44; letter-spacing:0.2em; margin-left:10px; vertical-align:middle; }
+.tabs { display:flex; gap:4px; }
+.tab { font-family:'Black Ops One',sans-serif; font-size:10px; letter-spacing:0.12em; padding:6px 14px; color:#ffcc44; border:1px solid transparent; cursor:pointer; transition:all 0.15s; }
+.tab:hover { color:#ffcc44; }
+.tab.active { color:#ffcc44; border-color:#ffcc44; background:rgba(232,160,32,0.05); }
+.topbar-right { display:flex; align-items:center; gap:14px; }
+.dot { width:5px; height:5px; border-radius:50%; display:inline-block; }
+.dot.green { background:#7ab840; box-shadow:0 0 5px #7ab840; animation:dp 2s ease infinite; }
+.dot.red   { background:#cc2200; box-shadow:0 0 5px #cc2200; animation:dp 0.8s ease infinite; }
+@keyframes dp { 0%,100%{opacity:1}50%{opacity:0.3} }
+.pill { display:flex; align-items:center; gap:5px; font-size:9px; color:#ffcc44; letter-spacing:0.1em; }
+.clock { font-size:11px; color:#ffcc44; letter-spacing:0.08em; }
+
+/* ── PAGES ── */
+.page { display:none; }
+.page.active { display:block; }
+
+/* ══════════════════════════════
+   DASHBOARD
+══════════════════════════════ */
+.dash { padding:24px; max-width:1100px; margin:0 auto; }
+
+.stats-row { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; margin-bottom:24px; }
+.stat { background:#0a0805; border:1px solid #2a1503; border-top:2px solid #7a4a08; padding:14px 18px; }
+.stat.red-t { border-top-color:#cc2200; }
+.stat.hot-t { border-top-color:#ffcc44; }
+.stat-label { font-size:9px; color:#ffcc44; letter-spacing:0.18em; text-transform:uppercase; margin-bottom:6px; }
+.stat-val { font-family:'Oswald',sans-serif; font-weight:700; font-size:32px; line-height:1; color:#ffcc44; }
+.stat-val.red { color:#cc2200; }
+.stat-val.hot { color:#ffcc44; }
+.stat-sub { font-size:9px; color:#ffcc44; margin-top:3px; }
+
+.dash-grid { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+.full { grid-column:1/-1; }
+
+.box { background:#0a0805; border:1px solid #2a1503; overflow:hidden; }
+.box-head { display:flex; align-items:center; justify-content:space-between; padding:9px 14px; border-bottom:1px solid #1a0f02; background:rgba(232,160,32,0.03); }
+.box-title { font-family:'Black Ops One',sans-serif; font-size:9px; letter-spacing:0.18em; color:#ffcc44; display:flex; align-items:center; gap:7px; }
+.bhdot { width:5px; height:5px; border-radius:50%; background:#ffcc44; }
+.bhdot.red { background:#cc2200; }
+.box-body { padding:12px 14px; }
+
+/* Subject table */
+.st { width:100%; border-collapse:collapse; font-size:11px; }
+.st th { text-align:left; padding:5px 8px; font-family:'Black Ops One',sans-serif; font-size:8px; letter-spacing:0.14em; color:#ffcc44; border-bottom:1px solid #1a0f02; font-weight:normal; }
+.st td { padding:7px 8px; border-bottom:1px solid #110900; vertical-align:middle; }
+.st tr:hover td { background:rgba(232,160,32,0.03); cursor:pointer; }
+.st tr:last-child td { border-bottom:none; }
+.td-id { font-family:'Black Ops One',sans-serif; font-size:12px; color:#ffcc44; }
+.td-alias { font-size:10px; color:#ffcc44; font-style:italic; }
+.sc { font-family:'Oswald',sans-serif; font-weight:700; font-size:14px; }
+.sc.h{color:#cc2200} .sc.m{color:#ffcc44} .sc.l{color:#7a9a40}
+.mbar { width:55px; height:3px; background:#1a0f02; display:inline-block; vertical-align:middle; margin-right:6px; }
+.mfill { height:100%; }
+.mfill.h{background:#cc2200} .mfill.m{background:#ffcc44} .mfill.l{background:#7a9a40}
+.stag { font-family:'Black Ops One',sans-serif; font-size:8px; letter-spacing:0.1em; padding:2px 5px; }
+.stag.flagged{background:#cc2200;color:white}
+.stag.active{border:1px solid #7a4a08;color:#ffcc44}
+.stag.monitor{border:1px solid #2a1503;color:#ffcc44}
+
+/* Patterns */
+.plist { display:flex; flex-direction:column; gap:6px; }
+.pitem { display:flex; align-items:center; gap:8px; padding:8px 10px; background:#0e0c09; border:1px solid #1a0f02; border-left:2px solid #3a1e04; transition:all 0.15s; }
+.pitem.pc { border-left-color:#cc2200; }
+.pitem.ph { border-left-color:#ffcc44; }
+.pitem:hover { background:rgba(232,160,32,0.03); }
+.pcode { font-family:'Black Ops One',sans-serif; font-size:10px; color:#ffcc44; min-width:64px; letter-spacing:0.04em; }
+.pname { font-size:11px; color:#ffcc44; flex:1; }
+.pcnt  { font-size:9px; color:#ffcc44; }
+.pconf { font-family:'Oswald',sans-serif; font-weight:700; font-size:14px; min-width:34px; text-align:right; }
+.pconf.c{color:#ffcc44} .pconf.h{color:#ffcc44} .pconf.m{color:#ffcc44}
+
+/* Timeline */
+.tl { display:flex; flex-direction:column; }
+.tli { display:grid; grid-template-columns:68px 12px 1fr; gap:8px; padding:6px 0; }
+.tlt { font-size:9px; color:#ffcc44; text-align:right; padding-top:2px; }
+.tlsp { display:flex; flex-direction:column; align-items:center; }
+.tldo { width:7px; height:7px; border-radius:50%; border:1px solid #ffcc44; background:#0e0c09; flex-shrink:0; margin-top:2px; }
+.tldo.red { border-color:#cc2200; background:#cc2200; }
+.tlli { flex:1; width:1px; background:#1a0f02; min-height:12px; }
+.tlco { padding-bottom:6px; }
+.tlev { font-size:11px; color:#ffcc44; margin-bottom:2px; }
+.tlev.red { color:#cc2200; }
+.tlde { font-size:9px; color:#ffcc44; }
+
+/* Heatmap */
+.hmg { display:grid; grid-template-columns:repeat(24,1fr); gap:2px; }
+.hmc { aspect-ratio:1; cursor:crosshair; transition:filter 0.1s; }
+.hmc:hover { filter:brightness(1.7); }
+.hmlb { display:flex; justify-content:space-between; margin-top:5px; font-size:8px; color:#ffcc44; }
+.hm-legend { display:flex; align-items:center; gap:14px; margin-top:10px; padding-top:8px; border-top:1px solid #1a0f02; flex-wrap:wrap; }
+.hm-legend-title { font-family:'Black Ops One',sans-serif; font-size:8px; letter-spacing:0.16em; color:#ffcc44; }
+.hm-legend-item { display:flex; align-items:center; gap:5px; font-size:9px; color:#ffcc44; letter-spacing:0.06em; }
+.hm-swatch { width:14px; height:14px; flex-shrink:0; }
+
+/* ══════════════════════════════
+   SEARCH PAGE
+══════════════════════════════ */
+.search-page { padding:32px 24px; max-width:620px; margin:0 auto; }
+.sp-title { font-family:'Black Ops One',sans-serif; font-size:11px; letter-spacing:0.2em; color:#ffcc44; margin-bottom:16px; }
+.srow { display:flex; border:1px solid #3a1e04; background:#0a0805; margin-bottom:5px; transition:border-color 0.2s; }
+.srow:focus-within { border-color:#ffcc44; }
+.spfx { padding:11px 12px; color:#ffcc44; font-size:13px; border-right:1px solid #2a1503; user-select:none; }
+.sinp { flex:1; background:transparent; border:none; outline:none; font-family:'Courier Prime',monospace; font-size:14px; color:#ffcc44; padding:11px 12px; caret-color:#ffcc44; letter-spacing:0.08em; }
+.sinp::placeholder { color:#2a1503; }
+.sbtn { padding:11px 18px; background:#3a1e04; border:none; color:#ffcc44; font-family:'Black Ops One',sans-serif; font-size:10px; letter-spacing:0.12em; cursor:pointer; transition:background 0.15s; }
+.sbtn:hover { background:#ffcc44; color:#0e0c09; }
+.shint { font-size:9px; color:#2a1503; letter-spacing:0.1em; margin-bottom:22px; }
+
+.rcard { background:#0a0805; border:1px solid #2a1503; display:none; animation:fin 0.3s ease; }
+.rcard.show { display:block; }
+@keyframes fin { from{opacity:0;transform:translateY(5px)} to{opacity:1;transform:translateY(0)} }
+.rctop { display:flex; align-items:center; justify-content:space-between; padding:12px 16px; border-bottom:1px solid #1a0f02; background:rgba(232,160,32,0.03); }
+.rcid { font-family:'Black Ops One',sans-serif; font-size:20px; letter-spacing:0.08em; color:#ffcc44; }
+.rcal { font-size:10px; color:#ffcc44; font-style:italic; margin-top:2px; }
+.rcbody { padding:16px; display:flex; flex-direction:column; gap:16px; }
+.scrow { display:flex; align-items:center; gap:14px; }
+.bigsc { font-family:'Oswald',sans-serif; font-weight:700; font-size:52px; line-height:1; min-width:72px; }
+.bigsc.h{color:#cc2200;text-shadow:0 0 14px rgba(204,34,0,0.3)} .bigsc.m{color:#ffcc44} .bigsc.l{color:#7a9a40}
+.scright { flex:1; }
+.sclabel { font-size:9px; color:#ffcc44; letter-spacing:0.18em; text-transform:uppercase; margin-bottom:7px; }
+.sctrack { height:5px; background:#1a0f02; border:1px solid #2a1503; margin-bottom:6px; }
+.scfill { height:100%; transition:width 0.8s ease; }
+.scfill.h{background:#cc2200;box-shadow:0 0 7px rgba(204,34,0,0.4)} .scfill.m{background:#ffcc44} .scfill.l{background:#7a9a40}
+.scpat { font-size:10px; color:#ffcc44; }
+.scpat span { color:#ffcc44; }
+.div { height:1px; background:#1a0f02; }
+.seclabel { font-size:9px; color:#ffcc44; letter-spacing:0.2em; text-transform:uppercase; margin-bottom:10px; }
+.traits { display:flex; flex-direction:column; gap:8px; }
+.tr { display:grid; grid-template-columns:120px 1fr 34px; align-items:center; gap:8px; }
+.trn { font-size:10px; color:#ffcc44; letter-spacing:0.06em; text-transform:uppercase; }
+.trt { height:2px; background:#1a0f02; }
+.trf { height:100%; background:#3a1e04; }
+.trf.hot{background:#ffcc44} .trf.red{background:#cc2200}
+.trv { font-size:10px; color:#ffcc44; text-align:right; }
+.trv.red{color:#cc2200} .trv.hot{color:#ffcc44}
+.incs { display:flex; flex-direction:column; }
+.inc { display:grid; grid-template-columns:76px 1fr; gap:8px; padding:7px 0; border-bottom:1px solid #110900; }
+.inc:last-child { border-bottom:none; }
+.inct { font-size:9px; color:#ffcc44; padding-top:1px; }
+.incev { font-size:11px; color:#ffcc44; margin-bottom:2px; }
+.incev.red { color:#cc2200; }
+.incde { font-size:9px; color:#ffcc44; }
+.tags { display:flex; gap:5px; flex-wrap:wrap; }
+.tag { font-size:9px; letter-spacing:0.08em; padding:2px 7px; border:1px solid #2a1503; color:#ffcc44; text-transform:uppercase; }
+.tag.red{border-color:#6e1200;color:#cc2200} .tag.amb{border-color:#ffcc44;color:#ffcc44}
+.nf { padding:20px; text-align:center; font-size:11px; color:#ffcc44; letter-spacing:0.1em; border:1px solid #1a0f02; display:none; }
+.nf.show { display:block; }
+
+/* Crimes */
+.crime-list { display:flex; flex-direction:column; gap:8px; }
+.crime-item { padding:10px 12px; border:1px solid #1a0f02; border-left:2px solid #3a1e04; background:#0e0c09; }
+.crime-item.convicted  { border-left-color:#cc2200; }
+.crime-item.trial      { border-left-color:#ffcc44; }
+.crime-item.acquitted  { border-left-color:#7a9a40; }
+.crime-item.cautioned  { border-left-color:#ffcc44; }
+.crime-top { display:flex; align-items:center; justify-content:space-between; margin-bottom:5px; }
+.crime-type { font-family:'Black Ops One',sans-serif; font-size:11px; letter-spacing:0.06em; color:#ffcc44; }
+.crime-verdict { font-family:'Black Ops One',sans-serif; font-size:8px; letter-spacing:0.1em; padding:2px 6px; }
+.crime-verdict.convicted { background:#cc2200; color:white; }
+.crime-verdict.trial     { border:1px solid #ffcc44; color:#ffcc44; }
+.crime-verdict.acquitted { border:1px solid #7a9a40; color:#7a9a40; }
+.crime-verdict.cautioned { border:1px solid #7a4a08; color:#ffcc44; }
+.crime-desc { font-size:10px; color:#ffcc44; line-height:1.5; margin-bottom:5px; }
+.crime-meta { display:flex; gap:14px; flex-wrap:wrap; }
+.crime-meta-item { font-size:9px; color:#ffcc44; letter-spacing:0.06em; }
+.crime-meta-item span { color:#ffcc44; }
+.qlabel { font-size:9px; color:#2a1503; letter-spacing:0.2em; text-transform:uppercase; margin-bottom:8px; margin-top:24px; }
+.qlist { display:flex; flex-direction:column; gap:1px; }
+.qi { display:flex; align-items:center; justify-content:space-between; padding:8px 10px; border:1px solid #1a0f02; cursor:pointer; transition:all 0.15s; }
+.qi:hover { border-color:#ffcc44; background:rgba(232,160,32,0.03); }
+.qiid { font-family:'Black Ops One',sans-serif; font-size:12px; color:#ffcc44; }
+.qial { font-size:10px; color:#ffcc44; font-style:italic; }
+.qisc { font-family:'Oswald',sans-serif; font-weight:700; font-size:16px; }
+.qisc.h{color:#cc2200} .qisc.m{color:#ffcc44} .qisc.l{color:#7a9a40}
+
+/* ══════════════════════════════
+   SQL TERMINAL
+══════════════════════════════ */
+.sql-page { display:grid; grid-template-columns:220px 1fr; height:calc(100vh - 52px); }
+
+.schema-panel { border-right:1px solid #2a1503; background:#0a0805; overflow-y:auto; padding:0; }
+.schema-head { font-family:'Black Ops One',sans-serif; font-size:9px; letter-spacing:0.2em; color:#ffcc44; padding:12px 14px 8px; border-bottom:1px solid #1a0f02; }
+.schema-table { border-bottom:1px solid #1a0f02; }
+.schema-tname { font-family:'Black Ops One',sans-serif; font-size:10px; color:#ffcc44; padding:10px 14px 6px; letter-spacing:0.1em; cursor:pointer; transition:color 0.15s; display:flex; align-items:center; gap:6px; }
+.schema-tname:hover { color:#ffcc44; }
+.schema-tname::before { content:'▶'; font-size:7px; color:#ffcc44; transition:transform 0.15s; }
+.schema-table.open .schema-tname::before { transform:rotate(90deg); }
+.schema-cols { display:none; padding:0 14px 8px 26px; }
+.schema-table.open .schema-cols { display:block; }
+.schema-col { font-size:10px; color:#ffcc44; padding:2px 0; letter-spacing:0.05em; display:flex; justify-content:space-between; }
+.schema-col span { color:#ffcc44; font-size:9px; }
+.schema-qbtn { font-size:8px; color:#ffcc44; letter-spacing:0.1em; padding:3px 10px 8px 14px; cursor:pointer; border:none; background:none; display:block; width:100%; text-align:left; font-family:'Courier Prime',monospace; }
+.schema-qbtn:hover { color:#ffcc44; }
+
+.sql-main { display:flex; flex-direction:column; overflow:hidden; }
+
+.sql-editor-wrap { border-bottom:1px solid #2a1503; padding:14px; background:#0a0805; display:flex; flex-direction:column; gap:10px; }
+.sql-editor-label { font-size:9px; color:#ffcc44; letter-spacing:0.18em; display:flex; align-items:center; justify-content:space-between; }
+.sql-textarea {
+  background:#0e0c09; border:1px solid #2a1503; color:#ffcc44;
+  font-family:'Courier Prime',monospace; font-size:13px;
+  padding:12px; resize:vertical; min-height:110px; outline:none;
+  letter-spacing:0.04em; line-height:1.6; caret-color:#ffcc44;
+  transition:border-color 0.2s;
+}
+.sql-textarea:focus { border-color:#ffcc44; }
+.sql-actions { display:flex; gap:8px; align-items:center; }
+.run-btn { font-family:'Black Ops One',sans-serif; font-size:10px; letter-spacing:0.14em; padding:8px 20px; background:#ffcc44; color:#0e0c09; border:none; cursor:pointer; transition:background 0.15s; }
+.run-btn:hover { background:#ffcc44; }
+.run-btn:active { background:#7a4a08; color:#ffcc44; }
+.clear-btn { font-family:'Black Ops One',sans-serif; font-size:10px; letter-spacing:0.12em; padding:8px 14px; background:transparent; color:#ffcc44; border:1px solid #2a1503; cursor:pointer; transition:all 0.15s; }
+.clear-btn:hover { border-color:#ffcc44; color:#ffcc44; }
+.sql-status { font-size:10px; letter-spacing:0.08em; margin-left:auto; }
+.sql-status.ok { color:#7ab840; }
+.sql-status.err { color:#cc2200; }
+
+.sql-results { flex:1; overflow-y:auto; padding:14px; }
+.results-label { font-size:9px; color:#ffcc44; letter-spacing:0.18em; margin-bottom:10px; display:flex; align-items:center; gap:10px; }
+.res-count { color:#ffcc44; }
+
+.res-table-wrap { overflow-x:auto; }
+.res-table { width:100%; border-collapse:collapse; font-size:11px; }
+.res-table th { text-align:left; padding:6px 10px; font-family:'Black Ops One',sans-serif; font-size:8px; letter-spacing:0.14em; color:#ffcc44; border-bottom:2px solid #3a1e04; font-weight:normal; white-space:nowrap; }
+.res-table td { padding:7px 10px; border-bottom:1px solid #110900; color:#ffcc44; font-size:11px; white-space:nowrap; }
+.res-table tr:hover td { background:rgba(232,160,32,0.03); }
+.res-table tr:last-child td { border-bottom:none; }
+
+.sql-error { color:#cc2200; font-size:12px; padding:12px; border:1px solid #6e1200; background:rgba(204,34,0,0.05); letter-spacing:0.04em; line-height:1.6; }
+.sql-empty { font-size:11px; color:#ffcc44; letter-spacing:0.08em; padding:20px; text-align:center; }
+
+/* Preset queries */
+.presets { display:flex; flex-direction:column; gap:3px; margin-top:8px; }
+.preset { font-size:9px; color:#ffcc44; letter-spacing:0.06em; padding:5px 8px; border:1px solid #1a0f02; cursor:pointer; transition:all 0.15s; background:transparent; font-family:'Courier Prime',monospace; text-align:left; width:100%; }
+.preset:hover { border-color:#ffcc44; color:#ffcc44; background:rgba(232,160,32,0.02); }
+
+/* ══════════════════════════════
+   ADD SUBJECT
+══════════════════════════════ */
+.add-page { padding:32px 24px; max-width:620px; margin:0 auto; }
+.form-title { font-family:'Black Ops One',sans-serif; font-size:11px; letter-spacing:0.2em; color:#ffcc44; margin-bottom:20px; }
+.form-grid { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:16px; }
+.form-full { grid-column:1/-1; }
+.fgroup { display:flex; flex-direction:column; gap:5px; }
+.flabel { font-size:9px; color:#ffcc44; letter-spacing:0.15em; text-transform:uppercase; }
+.finput, .fselect {
+  background:#0a0805; border:1px solid #2a1503; color:#ffcc44;
+  font-family:'Courier Prime',monospace; font-size:13px;
+  padding:9px 12px; outline:none; transition:border-color 0.2s;
+  letter-spacing:0.05em;
+}
+.finput:focus, .fselect:focus { border-color:#ffcc44; }
+.fselect { appearance:none; cursor:pointer; }
+.finput::placeholder { color:#2a1503; }
+.form-actions { display:flex; gap:8px; margin-top:8px; }
+.add-btn { font-family:'Black Ops One',sans-serif; font-size:10px; letter-spacing:0.14em; padding:10px 24px; background:#ffcc44; color:#0e0c09; border:none; cursor:pointer; transition:background 0.15s; }
+.add-btn:hover { background:#ffcc44; }
+.reset-btn { font-family:'Black Ops One',sans-serif; font-size:10px; letter-spacing:0.12em; padding:10px 16px; background:transparent; color:#ffcc44; border:1px solid #2a1503; cursor:pointer; transition:all 0.15s; }
+.reset-btn:hover { border-color:#ffcc44; color:#ffcc44; }
+.form-msg { font-size:11px; letter-spacing:0.08em; padding:10px 12px; border:1px solid #1a0f02; display:none; margin-top:10px; }
+.form-msg.ok  { display:block; color:#7ab840; border-color:#3a6020; background:rgba(122,184,64,0.05); }
+.form-msg.err { display:block; color:#cc2200; border-color:#6e1200; background:rgba(204,34,0,0.05); }
+
+.section-sep { display:flex; align-items:center; gap:10px; margin:24px 0 16px; }
+.sep-title { font-family:'Black Ops One',sans-serif; font-size:10px; letter-spacing:0.16em; color:#ffcc44; flex-shrink:0; }
+.sep-line { flex:1; height:1px; background:#1a0f02; }
+
+/* ══ PREDICTIVE ANALYSIS ══ */
+.predict-page { padding:24px; max-width:1000px; margin:0 auto; }
+.predict-grid { display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-top:20px; }
+.predict-full { grid-column:1/-1; }
+.pred-subject-selector { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:20px; }
+.pred-subj-btn { font-family:'Black Ops One',sans-serif; font-size:10px; letter-spacing:0.1em; padding:7px 14px; border:1px solid #2a1503; background:transparent; color:#ffcc44; cursor:pointer; transition:all 0.15s; }
+.pred-subj-btn:hover { border-color:#ffcc44; }
+.pred-subj-btn.active { background:#ffcc44; color:#0e0c09; border-color:#ffcc44; }
+.gauge-wrap { display:flex; flex-direction:column; align-items:center; padding:16px 0; }
+.gauge-svg { width:180px; height:100px; }
+.gauge-score { font-family:'Oswald',sans-serif; font-weight:700; font-size:48px; text-align:center; line-height:1; margin-top:-10px; }
+.gauge-score.h { color:#cc2200; text-shadow:0 0 16px rgba(204,34,0,0.4); }
+.gauge-score.m { color:#ffcc44; }
+.gauge-score.l { color:#7ab840; }
+.gauge-label { font-family:'Black Ops One',sans-serif; font-size:9px; letter-spacing:0.2em; color:#ffcc44; margin-top:4px; }
+.gauge-sublabel { font-size:9px; color:#ffcc44; letter-spacing:0.1em; margin-top:3px; }
+.forecast-list { display:flex; flex-direction:column; gap:10px; }
+.forecast-item { display:flex; flex-direction:column; gap:4px; }
+.forecast-row { display:flex; align-items:center; justify-content:space-between; }
+.forecast-period { font-family:'Black Ops One',sans-serif; font-size:10px; letter-spacing:0.1em; color:#ffcc44; }
+.forecast-pct { font-family:'Oswald',sans-serif; font-weight:700; font-size:16px; }
+.forecast-pct.h { color:#cc2200; } .forecast-pct.m { color:#ffcc44; } .forecast-pct.l { color:#7ab840; }
+.forecast-track { height:4px; background:#1a0f02; }
+.forecast-fill { height:100%; transition:width 1s ease; }
+.forecast-fill.h { background:#cc2200; box-shadow:0 0 6px rgba(204,34,0,0.4); } .forecast-fill.m { background:#ffcc44; } .forecast-fill.l { background:#7ab840; }
+.factor-list { display:flex; flex-direction:column; gap:8px; }
+.factor-item { display:grid; grid-template-columns:160px 1fr 44px; align-items:center; gap:10px; }
+.factor-name { font-size:10px; color:#ffcc44; letter-spacing:0.06em; text-transform:uppercase; }
+.factor-track { height:3px; background:#1a0f02; }
+.factor-fill { height:100%; transition:width 1s ease; }
+.factor-fill.h { background:#cc2200; } .factor-fill.m { background:#ffcc44; } .factor-fill.l { background:#7ab840; }
+.factor-val { font-size:10px; color:#ffcc44; text-align:right; }
+.factor-val.h { color:#cc2200; }
+.next-crime-box { padding:14px; border:1px solid #2a1503; background:#0e0c09; margin-bottom:8px; }
+.nc-type { font-family:'Black Ops One',sans-serif; font-size:14px; letter-spacing:0.08em; color:#ffcc44; margin-bottom:4px; }
+.nc-prob { font-family:'Oswald',sans-serif; font-weight:700; font-size:24px; }
+.nc-prob.h { color:#cc2200; } .nc-prob.m { color:#ffcc44; }
+.nc-reason { font-size:10px; color:#ffcc44; margin-top:6px; line-height:1.5; }
+.verdict-box { padding:16px; border:2px solid #2a1503; text-align:center; }
+.verdict-box.critical { border-color:#cc2200; background:rgba(204,34,0,0.05); }
+.verdict-box.high { border-color:#ffcc44; background:rgba(255,204,68,0.04); }
+.verdict-box.medium { border-color:#7a4a08; background:rgba(232,160,32,0.03); }
+.verdict-box.low { border-color:#3a6020; background:rgba(122,184,64,0.04); }
+.verdict-title { font-family:'Black Ops One',sans-serif; font-size:18px; letter-spacing:0.15em; color:#ffcc44; margin-bottom:6px; }
+.verdict-title.critical { color:#cc2200; }
+.verdict-desc { font-size:11px; color:#ffcc44; line-height:1.6; letter-spacing:0.04em; }
+.verdict-action { font-family:'Black Ops One',sans-serif; font-size:9px; letter-spacing:0.15em; margin-top:10px; padding:5px 12px; display:inline-block; }
+.verdict-action.critical { background:#cc2200; color:white; }
+.verdict-action.high { border:1px solid #ffcc44; color:#ffcc44; }
+.verdict-action.medium { border:1px solid #7a4a08; color:#ffcc44; }
+.verdict-action.low { border:1px solid #3a6020; color:#7ab840; }
+</style>
+</head>
+<body>
+
+<!-- TOPBAR -->
+<div class="topbar">
+  <div class="logo">BF-DBMS <span>SQL EDITION</span></div>
+  <div class="tabs">
+    <div class="tab" onclick="switchTab('dashboard',this)">Dashboard</div>
+    <div class="tab" onclick="switchTab('search',this)">Search</div>
+    <div class="tab" onclick="switchTab('sql',this)">SQL Terminal</div>
+    <div class="tab" onclick="switchTab('add',this)">Add Subject</div>
+    <div class="tab" onclick="switchTab('predict',this)">Predictive Analysis</div>
+  </div>
+  <div class="topbar-right">
+    <div class="pill"><div class="dot green"></div>DB ONLINE</div>
+    <div class="pill"><div class="dot red"></div><span id="alert-count">—</span> ALERTS</div>
+    <button onclick="saveDB();showSaveBanner('Database saved manually.')" style="font-family:'Black Ops One',sans-serif;font-size:9px;letter-spacing:0.12em;padding:4px 10px;background:transparent;border:1px solid #2a1503;color:#ffcc44;cursor:pointer;transition:all 0.15s;" onmouseover="this.style.borderColor='#ffcc44'" onmouseout="this.style.borderColor='#2a1503'">SAVE DB</button>
+    <button onclick="if(confirm('Reset database to default? All added data will be lost.')){localStorage.removeItem('bf_dbms_save');location.reload();}" style="font-family:'Black Ops One',sans-serif;font-size:9px;letter-spacing:0.12em;padding:4px 10px;background:transparent;border:1px solid #2a1503;color:#cc2200;cursor:pointer;transition:all 0.15s;" onmouseover="this.style.borderColor='#cc2200'" onmouseout="this.style.borderColor='#2a1503'">RESET</button>
+    <div class="clock" id="clock">--:--:-- UTC</div>
+  </div>
+</div>
+<div id="save-banner" style="position:fixed;bottom:20px;right:20px;background:#0a0805;border:1px solid #ffcc44;color:#ffcc44;font-family:'Black Ops One',sans-serif;font-size:10px;letter-spacing:0.14em;padding:8px 16px;z-index:9000;opacity:0;transition:opacity 0.4s;pointer-events:none;"></div>
+
+<!-- ════ DASHBOARD ════ -->
+<div class="page active" id="page-dashboard">
+<div class="dash">
+  <div class="stats-row">
+    <div class="stat hot-t"><div class="stat-label">Total Subjects</div><div class="stat-val hot" id="s-total">—</div><div class="stat-sub">in database</div></div>
+    <div class="stat"><div class="stat-label">Active Monitors</div><div class="stat-val" id="s-active">—</div><div class="stat-sub">status = active</div></div>
+    <div class="stat red-t"><div class="stat-label">Flagged</div><div class="stat-val red" id="s-flagged">—</div><div class="stat-sub">immediate review</div></div>
+    <div class="stat"><div class="stat-label">Avg Threat Score</div><div class="stat-val" id="s-avg">—</div><div class="stat-sub">across all subjects</div></div>
+  </div>
+  <div class="dash-grid">
+    <div class="box full">
+      <div class="box-head"><div class="box-title"><div class="bhdot red"></div>All Subjects</div></div>
+      <div class="box-body" style="padding:0;"><table class="st" id="dash-table">
+        <thead><tr><th>Subject ID</th><th>Alias</th><th>Threat Score</th><th>Pattern</th><th>Status</th></tr></thead>
+        <tbody id="dash-tbody"></tbody>
+      </table></div>
+    </div>
+    <div class="box">
+      <div class="box-head"><div class="box-title"><div class="bhdot"></div>Behavior Patterns</div></div>
+      <div class="box-body"><div class="plist" id="pattern-list"></div></div>
+    </div>
+    <div class="box">
+      <div class="box-head"><div class="box-title"><div class="bhdot red"></div>Incident Timeline</div></div>
+      <div class="box-body"><div class="tl" id="tl-list"></div></div>
+    </div>
+    <div class="box full">
+      <div class="box-head"><div class="box-title"><div class="bhdot"></div>Activity Heatmap — 30 Days × 24 Hours</div><div id="hm-live-time" style="font-family:'Courier Prime',monospace;font-size:9px;color:#ffcc44;letter-spacing:0.1em;animation:dp 1s ease infinite;">--:--:-- UTC</div></div>
+      <div class="box-body">
+        <div class="hmg" id="heatmap"></div>
+        <div class="hmlb"><span>00:00</span><span>03:00</span><span>06:00</span><span>09:00</span><span>12:00</span><span>15:00</span><span>18:00</span><span>21:00</span><span>23:59</span></div>
+        <div class="hm-legend">
+          <span class="hm-legend-title">ACTIVITY LEVEL:</span>
+          <div class="hm-legend-item"><div class="hm-swatch" style="background:rgba(42,21,3,0.6)"></div><span>None</span></div>
+          <div class="hm-legend-item"><div class="hm-swatch" style="background:rgba(90,45,8,0.55)"></div><span>Very Low</span></div>
+          <div class="hm-legend-item"><div class="hm-swatch" style="background:rgba(160,90,12,0.7)"></div><span>Low</span></div>
+          <div class="hm-legend-item"><div class="hm-swatch" style="background:rgba(232,160,32,0.7)"></div><span>Moderate</span></div>
+          <div class="hm-legend-item"><div class="hm-swatch" style="background:rgba(255,204,50,0.9)"></div><span>High — Peak Activity</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+</div>
+
+<!-- ════ SEARCH ════ -->
+<div class="page" id="page-search">
+<div class="search-page">
+  <div class="sp-title">Search Subject by ID</div>
+  <div class="srow">
+    <div class="spfx">SBJ-</div>
+    <input class="sinp" id="searchInput" type="text" placeholder="00441" maxlength="10">
+    <button class="sbtn" onclick="doSearch()">SEARCH</button>
+  </div>
+  <div class="shint">Enter last 5 digits of subject ID</div>
+  <div class="rcard" id="resultCard">
+    <div class="rctop">
+      <div><div class="rcid" id="rc-id"></div><div class="rcal" id="rc-alias"></div></div>
+      <div style="display:flex;align-items:center;gap:10px;">
+        <span class="stag" id="rc-status"></span>
+        <button onclick="clearSearch()" style="font-family:'Black Ops One',sans-serif;font-size:9px;letter-spacing:0.12em;padding:4px 10px;background:transparent;border:1px solid #2a1503;color:#ffcc44;cursor:pointer;transition:all 0.15s;" onmouseover="this.style.borderColor='#cc2200';this.style.color='#cc2200'" onmouseout="this.style.borderColor='#2a1503';this.style.color='#ffcc44'">✕ CLEAR</button>
+      </div>
+    </div>
+    <div class="rcbody">
+      <div class="scrow">
+        <div class="bigsc" id="rc-score"></div>
+        <div class="scright">
+          <div class="sclabel">Threat Score</div>
+          <div class="sctrack"><div class="scfill" id="rc-bar"></div></div>
+          <div class="scpat">Pattern: <span id="rc-pattern"></span></div>
+        </div>
+      </div>
+      <div class="div"></div>
+      <div><div class="seclabel">Behavioral Traits</div><div class="traits" id="rc-traits"></div></div>
+      <div class="div"></div>
+      <div><div class="seclabel">Recent Incidents</div><div class="incs" id="rc-incidents"></div></div>
+      <div class="div"></div>
+      <div><div class="seclabel">Crime Record</div><div class="crime-list" id="rc-crimes"></div></div>
+      <div class="div"></div>
+      <div class="tags" id="rc-tags"></div>
+      <div style="margin-top:12px;">
+        <button id="rc-predict-btn" style="font-family:'Black Ops One',sans-serif;font-size:10px;letter-spacing:0.14em;padding:9px 20px;background:#ffcc44;color:#0e0c09;border:none;cursor:pointer;width:100%;transition:background 0.15s;" onmouseover="this.style.background='#ffe680'" onmouseout="this.style.background='#ffcc44'">▶ VIEW PREDICTIVE ANALYSIS</button>
+      </div>
+    </div>
+  </div>
+  <div class="nf" id="notFound">SBJ-<span id="nf-id"></span> — NO RECORD FOUND IN DATABASE</div>
+  <div id="quickPicks">
+    <div class="qlabel" style="margin-top:22px;">All Subjects</div>
+    <div class="qlist" id="quick-list"></div>
+  </div>
+</div>
+</div>
+
+<!-- ════ SQL TERMINAL ════ -->
+<div class="page" id="page-sql">
+<div class="sql-page">
+  <!-- Schema sidebar -->
+  <div class="schema-panel">
+    <div class="schema-head">DATABASE SCHEMA</div>
+    <div class="schema-table open" id="st-subjects">
+      <div class="schema-tname" onclick="toggleSchema('st-subjects')">SUBJECTS</div>
+      <div class="schema-cols">
+        <div class="schema-col">subject_id <span>TEXT PK</span></div>
+        <div class="schema-col">alias <span>TEXT</span></div>
+        <div class="schema-col">threat_score <span>INT</span></div>
+        <div class="schema-col">pattern_code <span>TEXT</span></div>
+        <div class="schema-col">status <span>TEXT</span></div>
+        <div class="schema-col">intake_date <span>TEXT</span></div>
+        <div class="schema-col">intake_ref <span>TEXT</span></div>
+      </div>
+      <button class="schema-qbtn" onclick="insertQuery('SELECT * FROM subjects;')">▸ SELECT ALL</button>
+    </div>
+    <div class="schema-table" id="st-traits">
+      <div class="schema-tname" onclick="toggleSchema('st-traits')">BEHAVIORAL_TRAITS</div>
+      <div class="schema-cols">
+        <div class="schema-col">id <span>INT PK</span></div>
+        <div class="schema-col">subject_id <span>TEXT FK</span></div>
+        <div class="schema-col">trait_name <span>TEXT</span></div>
+        <div class="schema-col">score <span>INT</span></div>
+      </div>
+      <button class="schema-qbtn" onclick="insertQuery('SELECT * FROM behavioral_traits;')">▸ SELECT ALL</button>
+    </div>
+    <div class="schema-table" id="st-incidents">
+      <div class="schema-tname" onclick="toggleSchema('st-incidents')">INCIDENTS</div>
+      <div class="schema-cols">
+        <div class="schema-col">id <span>INT PK</span></div>
+        <div class="schema-col">subject_id <span>TEXT FK</span></div>
+        <div class="schema-col">event_time <span>TEXT</span></div>
+        <div class="schema-col">event_name <span>TEXT</span></div>
+        <div class="schema-col">severity <span>TEXT</span></div>
+        <div class="schema-col">detail <span>TEXT</span></div>
+      </div>
+      <button class="schema-qbtn" onclick="insertQuery('SELECT * FROM incidents;')">▸ SELECT ALL</button>
+    </div>
+    <div class="schema-table" id="st-patterns">
+      <div class="schema-tname" onclick="toggleSchema('st-patterns')">PATTERNS</div>
+      <div class="schema-cols">
+        <div class="schema-col">pattern_code <span>TEXT PK</span></div>
+        <div class="schema-col">pattern_name <span>TEXT</span></div>
+        <div class="schema-col">confidence <span>INT</span></div>
+        <div class="schema-col">severity <span>TEXT</span></div>
+      </div>
+      <button class="schema-qbtn" onclick="insertQuery('SELECT * FROM patterns;')">▸ SELECT ALL</button>
+    </div>
+    <div class="schema-table" id="st-crimes">
+      <div class="schema-tname" onclick="toggleSchema('st-crimes')">CRIMES</div>
+      <div class="schema-cols">
+        <div class="schema-col">id <span>INT PK</span></div>
+        <div class="schema-col">subject_id <span>TEXT FK</span></div>
+        <div class="schema-col">crime_type <span>TEXT</span></div>
+        <div class="schema-col">description <span>TEXT</span></div>
+        <div class="schema-col">date_logged <span>TEXT</span></div>
+        <div class="schema-col">location <span>TEXT</span></div>
+        <div class="schema-col">case_ref <span>TEXT</span></div>
+        <div class="schema-col">verdict <span>TEXT</span></div>
+      </div>
+      <button class="schema-qbtn" onclick="insertQuery('SELECT * FROM crimes;')">▸ SELECT ALL</button>
+    </div>
+    <div style="padding:10px 14px; border-top:1px solid #1a0f02;">
+      <div class="schema-head" style="padding:0 0 8px;">SAMPLE QUERIES</div>
+      <div class="presets">
+        <button class="preset" onclick="insertQuery('SELECT s.subject_id, s.alias, s.threat_score, s.status\nFROM subjects s\nWHERE s.threat_score > 70\nORDER BY s.threat_score DESC;')">High threat subjects</button>
+        <button class="preset" onclick="insertQuery('SELECT s.subject_id, s.alias, t.trait_name, t.score\nFROM subjects s\nJOIN behavioral_traits t ON s.subject_id = t.subject_id\nWHERE t.score > 80\nORDER BY t.score DESC;')">JOIN: High trait scores</button>
+        <button class="preset" onclick="insertQuery('SELECT s.subject_id, s.alias, COUNT(i.id) AS incident_count\nFROM subjects s\nLEFT JOIN incidents i ON s.subject_id = i.subject_id\nGROUP BY s.subject_id\nORDER BY incident_count DESC;')">Incidents per subject</button>
+        <button class="preset" onclick="insertQuery('SELECT p.pattern_code, p.pattern_name,\n  COUNT(s.subject_id) AS subject_count\nFROM patterns p\nLEFT JOIN subjects s ON s.pattern_code = p.pattern_code\nGROUP BY p.pattern_code\nORDER BY subject_count DESC;')">Subjects per pattern</button>
+        <button class="preset" onclick="insertQuery('SELECT AVG(threat_score) AS avg_score,\n  MAX(threat_score) AS max_score,\n  MIN(threat_score) AS min_score,\n  COUNT(*) AS total\nFROM subjects;')">Threat score stats</button>
+        <button class="preset" onclick="insertQuery('SELECT status, COUNT(*) AS count\nFROM subjects\nGROUP BY status;')">Count by status</button>
+        <button class="preset" onclick="insertQuery('SELECT s.subject_id, s.alias, c.crime_type, c.verdict, c.date_logged\nFROM subjects s\nJOIN crimes c ON s.subject_id = c.subject_id\nORDER BY c.date_logged DESC;')">All crime records</button>
+        <button class="preset" onclick="insertQuery(`SELECT subject_id, COUNT(*) AS total_crimes,\n  SUM(CASE WHEN verdict='Convicted' THEN 1 ELSE 0 END) AS convictions\nFROM crimes\nGROUP BY subject_id\nORDER BY total_crimes DESC;`)">Convictions per subject</button>
+      </div>
+    </div>
+  </div>
+  <!-- Editor + results -->
+  <div class="sql-main">
+    <div class="sql-editor-wrap">
+      <div class="sql-editor-label">
+        <span>SQL QUERY EDITOR</span>
+        <span style="color:#2a1503;font-size:9px;">Ctrl+Enter to run</span>
+      </div>
+      <textarea class="sql-textarea" id="sqlInput" spellcheck="false" placeholder="SELECT * FROM subjects WHERE threat_score > 70 ORDER BY threat_score DESC;"></textarea>
+      <div class="sql-actions">
+        <button class="run-btn" onclick="runSQL()">▶ RUN QUERY</button>
+        <button class="clear-btn" onclick="clearSQL()">CLEAR</button>
+        <span class="sql-status" id="sql-status"></span>
+      </div>
+    </div>
+    <div class="sql-results">
+      <div class="results-label">RESULTS <span class="res-count" id="res-count"></span></div>
+      <div id="sql-output"><div class="sql-empty">Run a query to see results.</div></div>
+    </div>
+  </div>
+</div>
+</div>
+
+<!-- ════ ADD SUBJECT ════ -->
+<div class="page" id="page-add">
+<div class="add-page">
+  <div class="form-title">Add New Subject</div>
+  <div class="form-grid">
+    <div class="fgroup">
+      <div class="flabel">Subject ID *</div>
+      <input class="finput" id="f-id" placeholder="00292" maxlength="5">
+    </div>
+    <div class="fgroup">
+      <div class="flabel">Alias / Codename</div>
+      <input class="finput" id="f-alias" placeholder="REDLINE">
+    </div>
+    <div class="fgroup">
+      <div class="flabel">Threat Score (0–100) *</div>
+      <input class="finput" id="f-score" type="number" min="0" max="100" placeholder="75">
+    </div>
+    <div class="fgroup">
+      <div class="flabel">Pattern Code</div>
+      <select class="fselect" id="f-pattern">
+        <option value="BP-EVADE-7">BP-EVADE-7 — Evasion</option>
+        <option value="BP-AGGR-2">BP-AGGR-2 — Aggression</option>
+        <option value="BP-FRAUD-4">BP-FRAUD-4 — Fraud</option>
+        <option value="BP-PLAN-9">BP-PLAN-9 — Planning</option>
+        <option value="BP-SURVL-1">BP-SURVL-1 — Surveillance</option>
+        <option value="BP-NET-3">BP-NET-3 — Network</option>
+      </select>
+    </div>
+    <div class="fgroup">
+      <div class="flabel">Status *</div>
+      <select class="fselect" id="f-status">
+        <option value="active">Active</option>
+        <option value="monitor">Monitor</option>
+        <option value="flagged">Flagged</option>
+        <option value="closed">Closed</option>
+      </select>
+    </div>
+    <div class="fgroup">
+      <div class="flabel">Intake Reference</div>
+      <input class="finput" id="f-ref" placeholder="REF-0999">
+    </div>
+  </div>
+
+  <div class="section-sep"><div class="sep-title">Behavioral Traits</div><div class="sep-line"></div></div>
+  <div class="form-grid">
+    <div class="fgroup"><div class="flabel">Deception Index</div><input class="finput" id="t-deception" type="number" min="0" max="100" placeholder="0–100"></div>
+    <div class="fgroup"><div class="flabel">Risk Tolerance</div><input class="finput" id="t-risk" type="number" min="0" max="100" placeholder="0–100"></div>
+    <div class="fgroup"><div class="flabel">Social Mimicry</div><input class="finput" id="t-mimicry" type="number" min="0" max="100" placeholder="0–100"></div>
+    <div class="fgroup"><div class="flabel">Mobility Pattern</div><input class="finput" id="t-mobility" type="number" min="0" max="100" placeholder="0–100"></div>
+    <div class="fgroup"><div class="flabel">Network Depth</div><input class="finput" id="t-network" type="number" min="0" max="100" placeholder="0–100"></div>
+    <div class="fgroup"><div class="flabel">Aggression Index</div><input class="finput" id="t-aggression" type="number" min="0" max="100" placeholder="0–100"></div>
+  </div>
+
+  <div class="form-actions">
+    <button class="add-btn" onclick="addSubject()">INSERT INTO DATABASE</button>
+    <button class="reset-btn" onclick="resetForm()">RESET</button>
+  </div>
+  <div class="form-msg" id="form-msg"></div>
+
+  <div class="section-sep" style="margin-top:32px;"><div class="sep-title">Generated SQL Preview</div><div class="sep-line"></div></div>
+  <div id="sql-preview" style="background:#0a0805;border:1px solid #1a0f02;padding:12px;font-size:11px;color:#ffcc44;letter-spacing:0.04em;line-height:1.7;min-height:60px;"></div>
+</div>
+</div>
+
+<!-- ════ PREDICTIVE ANALYSIS ════ -->
+<div class="page" id="page-predict">
+<div class="predict-page">
+  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
+    <div style="font-family:'Black Ops One',sans-serif;font-size:11px;letter-spacing:0.2em;color:#ffcc44;">PREDICTIVE ANALYSIS</div>
+    <div style="font-size:9px;color:#ffcc44;letter-spacing:0.1em;">All scores computed from live database</div>
+  </div>
+
+  <!-- Empty state — shown until a subject is searched -->
+  <div id="predict-empty" style="border:1px solid #2a1503;padding:40px;text-align:center;margin-top:20px;">
+    <div style="font-family:'Black Ops One',sans-serif;font-size:13px;letter-spacing:0.2em;color:#ffcc44;margin-bottom:10px;">NO SUBJECT SELECTED</div>
+    <div style="font-size:11px;color:#ffcc44;letter-spacing:0.08em;line-height:1.8;">
+      Go to the <span style="color:#ffcc44;font-family:'Black Ops One',sans-serif;">Search</span> tab →<br>
+      Enter a Subject ID → Click <span style="color:#ffcc44;font-family:'Black Ops One',sans-serif;">▶ VIEW PREDICTIVE ANALYSIS</span>
+    </div>
+  </div>
+
+  <!-- Current subject label — shown when analysis is active -->
+  <div id="predict-subject-label" style="display:none;margin-bottom:16px;padding:10px 14px;border:1px solid #2a1503;background:#0a0805;display:none;align-items:center;justify-content:space-between;">
+    <div>
+      <span style="font-size:9px;color:#ffcc44;letter-spacing:0.18em;text-transform:uppercase;">Analysing Subject: </span>
+      <span id="predict-sid-label" style="font-family:'Black Ops One',sans-serif;font-size:14px;color:#ffcc44;letter-spacing:0.08em;margin-left:8px;"></span>
+    </div>
+    <button onclick="clearPrediction()" style="font-family:'Black Ops One',sans-serif;font-size:9px;letter-spacing:0.12em;padding:4px 10px;background:transparent;border:1px solid #2a1503;color:#ffcc44;cursor:pointer;" onmouseover="this.style.borderColor='#cc2200';this.style.color='#cc2200'" onmouseout="this.style.borderColor='#2a1503';this.style.color='#ffcc44'">✕ CLEAR</button>
+  </div>
+
+  <div id="pred-selector" style="display:none;"></div>
+  <div class="predict-grid" id="predict-content" style="display:none;">
+    <div class="box">
+      <div class="box-head"><div class="box-title"><div class="bhdot red"></div>Overall Risk Score</div></div>
+      <div class="box-body">
+        <div class="gauge-wrap">
+          <svg class="gauge-svg" viewBox="0 0 180 100" id="gauge-svg"></svg>
+          <div class="gauge-score" id="gauge-num">—</div>
+          <div class="gauge-label" id="gauge-label">—</div>
+          <div class="gauge-sublabel" id="gauge-sub">—</div>
+        </div>
+      </div>
+    </div>
+    <div class="box">
+      <div class="box-head"><div class="box-title"><div class="bhdot"></div>Reoffence Probability Forecast</div></div>
+      <div class="box-body"><div class="forecast-list" id="forecast-list"></div></div>
+    </div>
+    <div class="box">
+      <div class="box-head"><div class="box-title"><div class="bhdot"></div>Risk Factor Breakdown</div></div>
+      <div class="box-body"><div class="factor-list" id="factor-list"></div></div>
+    </div>
+    <div class="box">
+      <div class="box-head"><div class="box-title"><div class="bhdot red"></div>Predicted Next Crime Type</div></div>
+      <div class="box-body" id="next-crime-body"></div>
+    </div>
+    <div class="box predict-full">
+      <div class="box-head"><div class="box-title"><div class="bhdot red"></div>System Recommendation</div></div>
+      <div class="box-body"><div id="verdict-box"></div></div>
+    </div>
+    <div class="box predict-full">
+      <div class="box-head">
+        <div class="box-title"><div class="bhdot red"></div>Past Crime Record</div>
+        <div id="pred-crime-count" style="font-family:'Black Ops One',sans-serif;font-size:9px;letter-spacing:0.14em;color:#ffcc44;"></div>
+      </div>
+      <div class="box-body" style="padding:0;">
+        <table class="st" id="pred-crimes-table">
+          <thead>
+            <tr>
+              <th>Crime Type</th>
+              <th>Description</th>
+              <th>Date</th>
+              <th>Location</th>
+              <th>Case Ref</th>
+              <th>Verdict</th>
+            </tr>
+          </thead>
+          <tbody id="pred-crimes-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+</div>
+
+<script>
+// ════ DB INIT ════
+let db;
+const SQL_CDN = 'https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.2/sql-wasm.wasm';
+const DB_KEY  = 'bf_dbms_save';
+
+function saveDB() {
+  try {
+    const data = db.export();
+    const b64  = btoa(String.fromCharCode(...data));
+    localStorage.setItem(DB_KEY, b64);
+  } catch(e) { console.warn('DB save failed:', e); }
+}
+
+function loadDB(SQL) {
+  try {
+    const saved = localStorage.getItem(DB_KEY);
+    if (saved) {
+      const bin = Uint8Array.from(atob(saved), c => c.charCodeAt(0));
+      db = new SQL.Database(bin);
+      console.log('DB loaded from localStorage');
+      return true;
+    }
+  } catch(e) { console.warn('DB load failed, starting fresh:', e); }
+  return false;
+}
+
+initSqlJs({ locateFile: () => SQL_CDN }).then(SQL => {
+  const restored = loadDB(SQL);
+  if (!restored) {
+    db = new SQL.Database();
+    createSchema();
+    seedData();
+    saveDB();
+  }
+  refreshDashboard();
+  buildQuickList();
+  buildPredictSelector();
+  showSaveBanner(restored ? 'Database restored from last session.' : 'Fresh database initialised.');
+}).catch(e => console.error('sql.js load error:', e));
+
+function showSaveBanner(msg) {
+  const b = document.getElementById('save-banner');
+  if (!b) return;
+  b.textContent = msg;
+  b.style.opacity = '1';
+  setTimeout(() => { b.style.opacity = '0'; }, 3000);
+}
+
+function createSchema() {
+  db.run(`
+    CREATE TABLE IF NOT EXISTS subjects (
+      subject_id   TEXT PRIMARY KEY,
+      alias        TEXT,
+      threat_score INTEGER,
+      pattern_code TEXT,
+      status       TEXT,
+      intake_date  TEXT,
+      intake_ref   TEXT
+    );
+    CREATE TABLE IF NOT EXISTS behavioral_traits (
+      id           INTEGER PRIMARY KEY AUTOINCREMENT,
+      subject_id   TEXT REFERENCES subjects(subject_id),
+      trait_name   TEXT,
+      score        INTEGER
+    );
+    CREATE TABLE IF NOT EXISTS incidents (
+      id           INTEGER PRIMARY KEY AUTOINCREMENT,
+      subject_id   TEXT REFERENCES subjects(subject_id),
+      event_time   TEXT,
+      event_name   TEXT,
+      severity     TEXT,
+      detail       TEXT
+    );
+    CREATE TABLE IF NOT EXISTS patterns (
+      pattern_code TEXT PRIMARY KEY,
+      pattern_name TEXT,
+      confidence   INTEGER,
+      severity     TEXT
+    );
+    CREATE TABLE IF NOT EXISTS crimes (
+      id            INTEGER PRIMARY KEY AUTOINCREMENT,
+      subject_id    TEXT REFERENCES subjects(subject_id),
+      crime_type    TEXT,
+      description   TEXT,
+      date_logged   TEXT,
+      location      TEXT,
+      case_ref      TEXT,
+      verdict       TEXT
+    );
+  `);
+}
+
+function seedData() {
+  // Patterns
+  const pats = [
+    ['BP-EVADE-7','Evasion & Counter-Surveillance',97,'critical'],
+    ['BP-AGGR-2','Escalating Aggression',92,'critical'],
+    ['BP-FRAUD-4','Financial Deception',88,'high'],
+    ['BP-PLAN-9','Pre-Incident Planning',85,'high'],
+    ['BP-SURVL-1','Passive Surveillance',79,'medium'],
+    ['BP-NET-3','Criminal Network Links',76,'medium'],
+  ];
+  pats.forEach(p => db.run(`INSERT OR IGNORE INTO patterns VALUES (?,?,?,?)`, p));
+
+  // Subjects
+  const subs = [
+    ['SBJ-00441','Nightfall',91,'BP-EVADE-7','flagged','2024-09-12','REF-0201'],
+    ['SBJ-01192','Ironclad', 83,'BP-AGGR-2', 'active', '2024-07-03','REF-0155'],
+    ['SBJ-00788','Sable',    67,'BP-FRAUD-4','monitor','2024-11-20','REF-0412'],
+    ['SBJ-02034','Coldwave', 62,'BP-PLAN-9', 'active', '2025-01-08','REF-0688'],
+    ['SBJ-00319','Ashford',  34,'BP-SURVL-1','monitor','2024-05-30','REF-0219'],
+  ];
+  subs.forEach(s => db.run(`INSERT OR IGNORE INTO subjects VALUES (?,?,?,?,?,?,?)`, s));
+
+  // Traits
+  const traits = [
+    ['SBJ-00441','Deception Index',88],['SBJ-00441','Social Mimicry',94],
+    ['SBJ-00441','Risk Tolerance',82], ['SBJ-00441','Mobility Pattern',71],
+    ['SBJ-00441','Network Depth',63],
+    ['SBJ-01192','Aggression Index',83],['SBJ-01192','Risk Tolerance',78],
+    ['SBJ-01192','Network Depth',70],  ['SBJ-01192','Social Mimicry',55],
+    ['SBJ-01192','Deception Index',49],
+    ['SBJ-00788','Deception Index',79],['SBJ-00788','Financial Anomaly',72],
+    ['SBJ-00788','Social Mimicry',65], ['SBJ-00788','Risk Tolerance',44],
+    ['SBJ-00788','Network Depth',58],
+    ['SBJ-02034','Planning Index',81], ['SBJ-02034','Mobility Pattern',74],
+    ['SBJ-02034','Deception Index',60],['SBJ-02034','Risk Tolerance',55],
+    ['SBJ-02034','Network Depth',48],
+    ['SBJ-00319','Surveillance',62],   ['SBJ-00319','Social Mimicry',44],
+    ['SBJ-00319','Deception Index',38],['SBJ-00319','Risk Tolerance',29],
+    ['SBJ-00319','Network Depth',22],
+  ];
+  traits.forEach(t => db.run(`INSERT OR IGNORE INTO behavioral_traits (subject_id,trait_name,score) VALUES (?,?,?)`, t));
+
+  // Incidents
+  const incs = [
+    ['SBJ-00441','14:32 UTC Today','Pattern Alert Triggered','critical','BP-EVADE-7 confidence 97% — threshold breached'],
+    ['SBJ-00441','Yesterday','Surveillance Detected','high','Counter-surveillance behavior at 3 locations'],
+    ['SBJ-00441','3 days ago','Cross-Reference Match','medium','Linked to CASE-3882 — 3 behavioral overlaps'],
+    ['SBJ-01192','02:11 UTC Today','Threat Escalation','critical','Score elevated 71 → 83 overnight'],
+    ['SBJ-01192','2 days ago','Incident Logged','high','Aggression pattern observed — 2 witnesses'],
+    ['SBJ-01192','5 days ago','Cluster Assigned','medium','BP-AGGR-2 match at 92% confidence'],
+    ['SBJ-00788','11:20 UTC Today','Financial Anomaly','medium','14 flagged transaction entries this week'],
+    ['SBJ-00788','1 week ago','Network Link Found','medium','Associated with SBJ-00441 via BP-NET-3'],
+    ['SBJ-02034','09:07 UTC Today','Movement Logged','medium','3 location changes in a 6-hour window'],
+    ['SBJ-02034','3 days ago','Pattern Assigned','medium','BP-PLAN-9 match at 85% confidence'],
+    ['SBJ-00319','Yesterday','Routine Check','low','No new activity. Monitoring continued.'],
+    ['SBJ-00319','1 week ago','Surveillance Noted','low','Passive observation at 2 locations'],
+  ];
+  incs.forEach(i => db.run(`INSERT OR IGNORE INTO incidents (subject_id,event_time,event_name,severity,detail) VALUES (?,?,?,?,?)`, i));
+
+  // Crimes
+  const crimes = [
+    // SBJ-00441 Nightfall
+    ['SBJ-00441','Obstruction of Justice','Evaded law enforcement surveillance across 3 districts using counter-surveillance techniques','2023-04-11','District 7, North Zone','CASE-1042','Convicted'],
+    ['SBJ-00441','Identity Fraud','Assumed false identity to infiltrate government facility','2023-09-30','Central Complex','CASE-1188','Under Trial'],
+    ['SBJ-00441','Illegal Possession of Equipment','Found in possession of signal-jamming devices and covert recording tools','2024-02-14','East Corridor','CASE-1391','Convicted'],
+    // SBJ-01192 Ironclad
+    ['SBJ-01192','Assault','Violent altercation resulting in serious injury to 2 individuals','2022-11-05','Market District','CASE-0874','Convicted'],
+    ['SBJ-01192','Intimidation & Coercion','Threatened a witness to alter testimony in an active case','2023-06-18','Residential Block 4','CASE-1104','Under Trial'],
+    ['SBJ-01192','Armed Robbery','Robbed a courier carrying classified documents at gunpoint','2024-01-22','Highway 9 Checkpoint','CASE-1340','Convicted'],
+    // SBJ-00788 Sable
+    ['SBJ-00788','Wire Fraud','Transferred funds through 7 shell accounts to launder criminal proceeds','2022-08-19','Financial District','CASE-0761','Convicted'],
+    ['SBJ-00788','Tax Evasion','Failed to declare income exceeding $2.4M over 3 years','2023-03-01','N/A (Digital)','CASE-1009','Under Trial'],
+    ['SBJ-00788','Bribery','Offered payment to a public official to suppress financial investigation','2023-12-07','City Hall Vicinity','CASE-1277','Acquitted'],
+    // SBJ-02034 Coldwave
+    ['SBJ-02034','Conspiracy to Commit Burglary','Coordinated entry into a secure facility with 2 accomplices','2023-02-28','Industrial Zone B','CASE-0955','Convicted'],
+    ['SBJ-02034','Possession of Stolen Property','Found with documents and equipment traced to 3 prior thefts','2023-10-14','Safe House — Block 12','CASE-1201','Convicted'],
+    // SBJ-00319 Ashford
+    ['SBJ-00319','Unlawful Surveillance','Observed and photographed restricted premises without authorisation','2023-07-22','Government Quarter','CASE-1118','Acquitted'],
+    ['SBJ-00319','Trespass','Entered a restricted zone during a restricted curfew period','2024-03-05','Port Authority Zone','CASE-1402','Cautioned'],
+  ];
+  crimes.forEach(c => db.run(`INSERT OR IGNORE INTO crimes (subject_id,crime_type,description,date_logged,location,case_ref,verdict) VALUES (?,?,?,?,?,?,?)`, c));
+}
+
+// ════ DASHBOARD REFRESH ════
+function refreshDashboard() {
+  if (!db) return;
+
+  // Stats
+  const total   = db.exec(`SELECT COUNT(*) FROM subjects`)[0].values[0][0];
+  const active  = db.exec(`SELECT COUNT(*) FROM subjects WHERE status='active'`)[0].values[0][0];
+  const flagged = db.exec(`SELECT COUNT(*) FROM subjects WHERE status='flagged'`)[0].values[0][0];
+  const avg     = db.exec(`SELECT ROUND(AVG(threat_score)) FROM subjects`)[0].values[0][0];
+  document.getElementById('s-total').textContent   = total;
+  document.getElementById('s-active').textContent  = active;
+  document.getElementById('s-flagged').textContent = flagged;
+  document.getElementById('s-avg').textContent     = avg || '—';
+  document.getElementById('alert-count').textContent = flagged;
+
+  // Subject table
+  const rows = db.exec(`SELECT subject_id, alias, threat_score, pattern_code, status FROM subjects ORDER BY threat_score DESC`);
+  const tbody = document.getElementById('dash-tbody');
+  tbody.innerHTML = '';
+  if (rows.length) {
+    rows[0].values.forEach(r => {
+      const sc = scoreClass(r[2]);
+      const tr = document.createElement('tr');
+      tr.onclick = () => openSubject(r[0].replace('SBJ-',''));
+      tr.innerHTML = `
+        <td><div class="td-id">${r[0]}</div></td>
+        <td><div class="td-alias">${r[1] || '—'}</div></td>
+        <td>
+          <span class="mbar"><span class="mfill ${sc}" style="display:block;width:${r[2]}%"></span></span>
+          <span class="sc ${sc}">${r[2]}</span>
+        </td>
+        <td style="font-size:10px;color:#ffcc44;">${r[3] || '—'}</td>
+        <td><span class="stag ${r[4]}">${(r[4]||'').toUpperCase()}</span></td>
+      `;
+      tbody.appendChild(tr);
+    });
+  }
+
+  // Pattern list
+  const prows = db.exec(`SELECT p.pattern_code, p.pattern_name, p.confidence, p.severity, COUNT(s.subject_id) AS cnt FROM patterns p LEFT JOIN subjects s ON s.pattern_code=p.pattern_code GROUP BY p.pattern_code ORDER BY p.confidence DESC`);
+  const plist = document.getElementById('pattern-list');
+  plist.innerHTML = '';
+  if (prows.length) {
+    prows[0].values.forEach(p => {
+      const cls = p[3]==='critical'?'pc':p[3]==='high'?'ph':'';
+      const cc  = p[3]==='critical'?'c':p[3]==='high'?'h':'m';
+      plist.innerHTML += `<div class="pitem ${cls}"><div class="pcode">${p[0]}</div><div class="pname">${p[1]}</div><div class="pcnt">${p[4]} subj.</div><div class="pconf ${cc}">${p[2]}%</div></div>`;
+    });
+  }
+
+  // Timeline
+  const irows = db.exec(`SELECT subject_id, event_time, event_name, severity, detail FROM incidents ORDER BY id DESC LIMIT 6`);
+  const tl = document.getElementById('tl-list');
+  tl.innerHTML = '';
+  if (irows.length) {
+    irows[0].values.forEach((i, idx) => {
+      const isLast = idx === irows[0].values.length - 1;
+      const red = i[3]==='critical'?'red':'';
+      tl.innerHTML += `<div class="tli">
+        <div class="tlt">${i[1]}</div>
+        <div class="tlsp"><div class="tldo ${red}"></div>${!isLast?'<div class="tlli"></div>':''}</div>
+        <div class="tlco"><div class="tlev ${red}">${i[2]} — ${i[0]}</div><div class="tlde">${i[4]}</div></div>
+      </div>`;
+    });
+  }
+
+  // Heatmap
+  buildHeatmap();
+}
+
+function buildHeatmap() {
+  const hm = document.getElementById('heatmap');
+  hm.innerHTML = '';
+  for (let r=0;r<30;r++) for (let c=0;c<24;c++) {
+    const cell = document.createElement('div');
+    cell.className = 'hmc';
+    cell.id = `hmc-${r}-${c}`;
+    let w = 0.05;
+    if (c>=21||c<=2) w=0.7;
+    else if (c>=11&&c<=13) w=0.45;
+    else if (c>=7&&c<=9) w=0.3;
+    const v = Math.min(1, w*(0.6+Math.random()*0.5));
+    if      (v<0.12) cell.style.background=`rgba(42,21,3,0.6)`;
+    else if (v<0.3)  cell.style.background=`rgba(90,45,8,${0.3+v*0.3})`;
+    else if (v<0.55) cell.style.background=`rgba(160,90,12,${0.35+v*0.25})`;
+    else if (v<0.75) cell.style.background=`rgba(232,160,32,${0.4+v*0.2})`;
+    else             cell.style.background=`rgba(255,204,50,${0.65+v*0.2})`;
+    hm.appendChild(cell);
+  }
+  updateHeatmapLive();
+}
+
+let lastHour = -1;
+function updateHeatmapLive() {
+  const now = new Date();
+  const currentHour = now.getHours();
+  const currentMin  = now.getMinutes();
+  const currentSec  = now.getSeconds();
+
+  // Update time labels dynamically — show actual local hours
+  const labels = document.querySelector('.hmlb');
+  if (labels) {
+    const slots = [0, 3, 6, 9, 12, 15, 18, 21, 23];
+    labels.innerHTML = slots.map(h => {
+      const display = String(h).padStart(2,'0') + ':00';
+      return `<span style="${h===currentHour?'color:#ffcc44;font-weight:bold;':''}">${display}</span>`;
+    }).join('');
+  }
+
+  // Highlight current hour column
+  if (currentHour !== lastHour) {
+    if (lastHour >= 0) {
+      for (let r=0;r<30;r++) {
+        const old = document.getElementById(`hmc-${r}-${lastHour}`);
+        if (old) old.style.outline = '';
+      }
+    }
+    for (let r=0;r<30;r++) {
+      const cell = document.getElementById(`hmc-${r}-${currentHour}`);
+      if (cell) cell.style.outline = '1px solid rgba(255,204,68,0.8)';
+    }
+    lastHour = currentHour;
+  }
+
+  // Update live time label
+  const liveEl = document.getElementById('hm-live-time');
+  if (liveEl) {
+    liveEl.textContent = `NOW: ${String(currentHour).padStart(2,'0')}:${String(currentMin).padStart(2,'0')}:${String(currentSec).padStart(2,'0')} LOCAL`;
+  }
+}
+
+// ════ SEARCH ════
+function buildQuickList() {
+  if (!db) return;
+  const rows = db.exec(`SELECT subject_id, alias, threat_score, status FROM subjects ORDER BY threat_score DESC`);
+  const ql = document.getElementById('quick-list');
+  ql.innerHTML = '';
+  if (rows.length) {
+    rows[0].values.forEach(r => {
+      const id = r[0].replace('SBJ-','');
+      const sc = scoreClass(r[2]);
+      ql.innerHTML += `<div class="qi" onclick="loadSubject('${id}')">
+        <div><div class="qiid">${r[0]}</div><div class="qial">${r[1]||'—'}</div></div>
+        <div style="display:flex;align-items:center;gap:10px;"><div class="qisc ${sc[0]}">${r[2]}</div><span class="stag ${r[3]}">${(r[3]||'').toUpperCase()}</span></div>
+      </div>`;
+    });
+  }
+}
+
+function openSubject(id) {
+  switchTab('search', document.querySelectorAll('.tab')[1]);
+  loadSubject(id);
+}
+
+function doSearch() {
+  const raw = document.getElementById('searchInput').value.trim().padStart(5,'0');
+  loadSubject(raw);
+}
+
+function loadSubject(id) {
+  if (!db) return;
+  document.getElementById('searchInput').value = id;
+  document.getElementById('notFound').classList.remove('show');
+  document.getElementById('resultCard').classList.remove('show');
+  document.getElementById('quickPicks').style.display = 'none';
+
+  const sid = 'SBJ-' + id;
+  const subj = db.exec(`SELECT * FROM subjects WHERE subject_id=?`, [sid]);
+  if (!subj.length || !subj[0].values.length) {
+    document.getElementById('nf-id').textContent = id;
+    document.getElementById('notFound').classList.add('show');
+    document.getElementById('quickPicks').style.display = 'block';
+    return;
+  }
+
+  const s = subj[0].values[0]; // subject_id, alias, threat_score, pattern_code, status, intake_date, intake_ref
+  const sc = scoreClass(s[2]);
+  document.getElementById('rc-id').textContent = s[0];
+  document.getElementById('rc-alias').textContent = s[1] ? `"${s[1]}"` : '';
+  document.getElementById('rc-score').textContent = s[2];
+  document.getElementById('rc-score').className = 'bigsc ' + sc[0];
+  document.getElementById('rc-bar').style.width = s[2] + '%';
+  document.getElementById('rc-bar').className = 'scfill ' + sc[0];
+  document.getElementById('rc-pattern').textContent = s[3] || '—';
+  const st = document.getElementById('rc-status');
+  st.textContent = (s[4]||'').toUpperCase();
+  st.className = 'stag ' + s[4];
+
+  // Traits
+  const traits = db.exec(`SELECT trait_name, score FROM behavioral_traits WHERE subject_id=? ORDER BY score DESC`, [sid]);
+  const te = document.getElementById('rc-traits');
+  te.innerHTML = '';
+  if (traits.length) {
+    traits[0].values.forEach(t => {
+      const tc = t[1]>=80?'red':t[1]>=65?'hot':'';
+      te.innerHTML += `<div class="tr"><div class="trn">${t[0]}</div><div class="trt"><div class="trf ${tc}" style="width:${t[1]}%"></div></div><div class="trv ${tc}">${t[1]}</div></div>`;
+    });
+  } else { te.innerHTML = '<div style="font-size:10px;color:#ffcc44;">No trait data.</div>'; }
+
+  // Incidents
+  const incs = db.exec(`SELECT event_time, event_name, severity, detail FROM incidents WHERE subject_id=? ORDER BY id DESC LIMIT 4`, [sid]);
+  const ie = document.getElementById('rc-incidents');
+  ie.innerHTML = '';
+  if (incs.length) {
+    incs[0].values.forEach(i => {
+      const red = i[2]==='critical'?'red':'';
+      ie.innerHTML += `<div class="inc"><div class="inct">${i[0]}</div><div><div class="incev ${red}">${i[1]}</div><div class="incde">${i[3]}</div></div></div>`;
+    });
+  } else { ie.innerHTML = '<div style="font-size:10px;color:#ffcc44;">No incidents logged.</div>'; }
+
+  // Crimes
+  const crimes = db.exec(`SELECT crime_type, description, date_logged, location, case_ref, verdict FROM crimes WHERE subject_id=? ORDER BY date_logged DESC`, [sid]);
+  const ce = document.getElementById('rc-crimes');
+  ce.innerHTML = '';
+  if (crimes.length && crimes[0].values.length) {
+    crimes[0].values.forEach(c => {
+      const vclass = c[5]==='Convicted'?'convicted':c[5]==='Under Trial'?'trial':c[5]==='Acquitted'?'acquitted':'cautioned';
+      ce.innerHTML += `<div class="crime-item ${vclass}">
+        <div class="crime-top">
+          <div class="crime-type">${c[0]}</div>
+          <span class="crime-verdict ${vclass}">${c[5]}</span>
+        </div>
+        <div class="crime-desc">${c[1]}</div>
+        <div class="crime-meta">
+          <div class="crime-meta-item">DATE: <span>${c[2]}</span></div>
+          <div class="crime-meta-item">LOCATION: <span>${c[3]}</span></div>
+          <div class="crime-meta-item">CASE REF: <span>${c[4]}</span></div>
+        </div>
+      </div>`;
+    });
+  } else {
+    ce.innerHTML = '<div style="font-size:10px;color:#ffcc44;">No crime records found.</div>';
+  }
+
+  // Tags
+  const tg = document.getElementById('rc-tags');
+  const tagList = [(s[4]==='flagged'?{l:s[4].toUpperCase(),c:'red'}:{l:s[4].toUpperCase(),c:'amb'})];
+  if (s[3]) tagList.push({l:s[3],c:'amb'});
+  if (s[6]) tagList.push({l:s[6],c:''});
+  tg.innerHTML = tagList.map(t=>`<div class="tag ${t.c}">${t.l}</div>`).join('');
+
+  // Predict button
+  document.getElementById('rc-predict-btn').onclick = () => {
+    openPredictFor(sid);
+  };
+
+  document.getElementById('resultCard').classList.add('show');
+}
+
+function openPredictFor(sid) {
+  switchTab('predict', document.querySelectorAll('.tab')[4]);
+  // Hide empty state, show label
+  document.getElementById('predict-empty').style.display = 'none';
+  const lbl = document.getElementById('predict-subject-label');
+  lbl.style.display = 'flex';
+  document.getElementById('predict-sid-label').textContent = sid;
+  // Show analysis
+  document.getElementById('predict-content').style.display = 'grid';
+  runPrediction(sid);
+}
+
+function clearPrediction() {
+  document.getElementById('predict-empty').style.display = 'block';
+  document.getElementById('predict-subject-label').style.display = 'none';
+  document.getElementById('predict-content').style.display = 'none';
+}
+
+document.getElementById('searchInput').addEventListener('keydown', e => { if (e.key==='Enter') doSearch(); });
+
+function clearSearch() {
+  document.getElementById('searchInput').value = '';
+  document.getElementById('resultCard').classList.remove('show');
+  document.getElementById('notFound').classList.remove('show');
+  document.getElementById('quickPicks').style.display = 'block';
+}
+
+// ════ SQL TERMINAL ════
+function runSQL() {
+  if (!db) return;
+  const q = document.getElementById('sqlInput').value.trim();
+  if (!q) return;
+  const out = document.getElementById('sql-output');
+  const status = document.getElementById('sql-status');
+  const resCount = document.getElementById('res-count');
+  try {
+    const results = db.exec(q);
+    if (!results.length) {
+      // DML statement (INSERT/UPDATE/DELETE)
+      out.innerHTML = `<div class="sql-empty">Query executed successfully. ${db.getRowsModified()} row(s) affected.</div>`;
+      status.textContent = '✓ OK';
+      status.className = 'sql-status ok';
+      resCount.textContent = '';
+      refreshDashboard();
+      buildQuickList();
+      saveDB();
+      showSaveBanner('Database saved.');
+    } else {
+      const res = results[0];
+      let html = `<div class="res-table-wrap"><table class="res-table"><thead><tr>`;
+      res.columns.forEach(c => html += `<th>${c}</th>`);
+      html += `</tr></thead><tbody>`;
+      res.values.forEach(row => {
+        html += '<tr>';
+        row.forEach(v => html += `<td>${v === null ? '<span style="color:#2a1503">NULL</span>' : v}</td>`);
+        html += '</tr>';
+      });
+      html += '</tbody></table></div>';
+      out.innerHTML = html;
+      status.textContent = `✓ ${res.values.length} row(s)`;
+      status.className = 'sql-status ok';
+      resCount.textContent = `— ${res.values.length} row(s)`;
+    }
+  } catch(e) {
+    out.innerHTML = `<div class="sql-error">ERROR: ${e.message}</div>`;
+    status.textContent = '✗ ERROR';
+    status.className = 'sql-status err';
+    resCount.textContent = '';
+  }
+}
+
+function clearSQL() {
+  document.getElementById('sqlInput').value = '';
+  document.getElementById('sql-output').innerHTML = '<div class="sql-empty">Run a query to see results.</div>';
+  document.getElementById('sql-status').textContent = '';
+  document.getElementById('res-count').textContent = '';
+}
+
+function insertQuery(q) {
+  document.getElementById('sqlInput').value = q;
+  switchTab('sql', document.querySelectorAll('.tab')[2]);
+}
+
+document.getElementById('sqlInput').addEventListener('keydown', e => {
+  if (e.key === 'Enter' && e.ctrlKey) { e.preventDefault(); runSQL(); }
+});
+
+function toggleSchema(id) {
+  document.getElementById(id).classList.toggle('open');
+}
+
+// ════ ADD SUBJECT ════
+function updatePreview() {
+  const id = document.getElementById('f-id').value.trim();
+  const alias = document.getElementById('f-alias').value.trim();
+  const score = document.getElementById('f-score').value;
+  const pattern = document.getElementById('f-pattern').value;
+  const status = document.getElementById('f-status').value;
+  const ref = document.getElementById('f-ref').value.trim();
+  const sid = id ? `SBJ-${id.padStart(5,'0')}` : 'SBJ-?????';
+  document.getElementById('sql-preview').textContent =
+    `INSERT INTO subjects (subject_id, alias, threat_score, pattern_code, status, intake_date, intake_ref)\nVALUES ('${sid}', '${alias||'NULL'}', ${score||0}, '${pattern}', '${status}', '${new Date().toISOString().slice(0,10)}', '${ref||'NULL'}');`;
+}
+
+document.querySelectorAll('#f-id,#f-alias,#f-score,#f-pattern,#f-status,#f-ref').forEach(el => {
+  el.addEventListener('input', updatePreview);
+  el.addEventListener('change', updatePreview);
+});
+updatePreview();
+
+function addSubject() {
+  if (!db) return;
+  const id    = document.getElementById('f-id').value.trim().padStart(5,'0');
+  const alias = document.getElementById('f-alias').value.trim();
+  const score = parseInt(document.getElementById('f-score').value) || 0;
+  const pat   = document.getElementById('f-pattern').value;
+  const stat  = document.getElementById('f-status').value;
+  const ref   = document.getElementById('f-ref').value.trim();
+  const msg   = document.getElementById('form-msg');
+
+  if (!id || id==='00000') { showMsg('Subject ID is required.','err'); return; }
+  if (score<0||score>100)  { showMsg('Threat score must be 0–100.','err'); return; }
+
+  const sid = 'SBJ-' + id;
+  try {
+    db.run(`INSERT INTO subjects (subject_id,alias,threat_score,pattern_code,status,intake_date,intake_ref) VALUES (?,?,?,?,?,?,?)`,
+      [sid, alias||null, score, pat, stat, new Date().toISOString().slice(0,10), ref||null]);
+
+    // Insert traits
+    const traitFields = [
+      ['f-deception','Deception Index'],['f-risk','Risk Tolerance'],
+      ['f-mimicry','Social Mimicry'],['f-mobility','Mobility Pattern'],
+      ['f-network','Network Depth'],['f-aggression','Aggression Index'],
+    ];
+    const tPrefix = ['t-deception','t-risk','t-mimicry','t-mobility','t-network','t-aggression'];
+    const tNames  = ['Deception Index','Risk Tolerance','Social Mimicry','Mobility Pattern','Network Depth','Aggression Index'];
+    tPrefix.forEach((fid,i) => {
+      const v = parseInt(document.getElementById(fid).value);
+      if (!isNaN(v)) db.run(`INSERT INTO behavioral_traits (subject_id,trait_name,score) VALUES (?,?,?)`, [sid, tNames[i], v]);
+    });
+
+    showMsg(`${sid} inserted successfully into database.`, 'ok');
+    refreshDashboard();
+    buildQuickList();
+    saveDB();
+    showSaveBanner('New subject saved.');
+    resetForm();
+  } catch(e) {
+    showMsg('Error: ' + e.message, 'err');
+  }
+}
+
+function showMsg(text, cls) {
+  const el = document.getElementById('form-msg');
+  el.textContent = text;
+  el.className = 'form-msg ' + cls;
+}
+
+function resetForm() {
+  ['f-id','f-alias','f-score','f-ref','t-deception','t-risk','t-mimicry','t-mobility','t-network','t-aggression'].forEach(id => {
+    document.getElementById(id).value = '';
+  });
+  document.getElementById('f-status').value = 'active';
+  updatePreview();
+}
+
+// ════ HELPERS ════
+function scoreClass(s) { return s>=75?'h':s>=50?'m':'l'; }
+
+function switchTab(page, el) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('page-'+page).classList.add('active');
+  if (el) el.classList.add('active');
+  else document.querySelectorAll('.tab').forEach(t => { if(t.textContent.toLowerCase().includes(page.substring(0,4))) t.classList.add('active'); });
+  if (page==='predict') buildPredictSelector();
+}
+
+function tick() {
+  const n = new Date(), p = v => String(v).padStart(2,'0');
+  document.getElementById('clock').textContent = `${p(n.getHours())}:${p(n.getMinutes())}:${p(n.getSeconds())} LOCAL`;
+  updateHeatmapLive();
+}
+// ════ PREDICTIVE ANALYSIS ════
+function buildPredictSelector() {
+  // Selector is hidden — nothing to build, prediction only runs via Search
+  return;
+}
+
+function runPrediction(sid) {
+  if (!db) return;
+  document.getElementById('predict-content').style.display = 'grid';
+
+  // Fetch subject data
+  const subj   = db.exec(`SELECT threat_score, pattern_code, status FROM subjects WHERE subject_id=?`, [sid]);
+  const traits = db.exec(`SELECT trait_name, score FROM behavioral_traits WHERE subject_id=?`, [sid]);
+  const crimes = db.exec(`SELECT verdict, crime_type FROM crimes WHERE subject_id=?`, [sid]);
+  const incs   = db.exec(`SELECT COUNT(*) FROM incidents WHERE subject_id=?`, [sid]);
+
+  if (!subj.length || !subj[0].values.length) return;
+
+  const [threatScore, patternCode, status] = subj[0].values[0];
+  const traitMap = {};
+  if (traits.length) traits[0].values.forEach(t => { traitMap[t[0]] = t[1]; });
+  const crimeList    = crimes.length ? crimes[0].values : [];
+  const incidentCount = incs.length ? incs[0].values[0][0] : 0;
+  const convictions  = crimeList.filter(c => c[0]==='Convicted').length;
+  const underTrial   = crimeList.filter(c => c[0]==='Under Trial').length;
+
+  // ── RISK SCORE FORMULA ──
+  // Weighted average of key factors (0–100)
+  const w_threat     = threatScore * 0.30;
+  const w_deception  = (traitMap['Deception Index'] || 0) * 0.15;
+  const w_aggression = (traitMap['Aggression Index'] || 0) * 0.15;
+  const w_risk_tol   = (traitMap['Risk Tolerance']   || 0) * 0.12;
+  const w_mimicry    = (traitMap['Social Mimicry']   || 0) * 0.08;
+  const w_network    = (traitMap['Network Depth']    || 0) * 0.08;
+  const w_convict    = Math.min(convictions * 12, 36) * 0.33;
+  const w_incidents  = Math.min(incidentCount * 5, 30) * 0.20;
+  const statusBonus  = status==='flagged'?8:status==='active'?4:0;
+
+  const rawScore = w_threat + w_deception + w_aggression + w_risk_tol + w_mimicry + w_network + w_convict + w_incidents + statusBonus;
+  const riskScore = Math.min(100, Math.round(rawScore));
+  const sc = riskScore>=75?'h':riskScore>=50?'m':'l';
+  const riskLabel = riskScore>=80?'CRITICAL RISK':riskScore>=65?'HIGH RISK':riskScore>=45?'MODERATE RISK':'LOW RISK';
+
+  // ── GAUGE ──
+  drawGauge(riskScore);
+  document.getElementById('gauge-num').textContent = riskScore;
+  document.getElementById('gauge-num').className = 'gauge-score ' + sc;
+  document.getElementById('gauge-label').textContent = riskLabel;
+  document.getElementById('gauge-sub').textContent = `Based on ${crimeList.length} crimes, ${incidentCount} incidents`;
+
+  // ── REOFFENCE FORECAST ──
+  const base30  = Math.min(99, Math.round(riskScore * 0.55 + convictions * 4 + underTrial * 3));
+  const base60  = Math.min(99, Math.round(riskScore * 0.70 + convictions * 5 + underTrial * 4));
+  const base90  = Math.min(99, Math.round(riskScore * 0.82 + convictions * 6 + underTrial * 5));
+  const fc = v => v>=65?'h':v>=40?'m':'l';
+  document.getElementById('forecast-list').innerHTML = [
+    {period:'30-DAY', val:base30},
+    {period:'60-DAY', val:base60},
+    {period:'90-DAY', val:base90},
+  ].map(f => `
+    <div class="forecast-item">
+      <div class="forecast-row">
+        <div class="forecast-period">${f.period} FORECAST</div>
+        <div class="forecast-pct ${fc(f.val)}">${f.val}%</div>
+      </div>
+      <div class="forecast-track"><div class="forecast-fill ${fc(f.val)}" style="width:${f.val}%"></div></div>
+    </div>
+  `).join('');
+
+  // ── FACTOR BREAKDOWN ──
+  const factors = [
+    {name:'Threat Score',      val:threatScore,                              weight:30},
+    {name:'Convictions',       val:Math.min(100, convictions*25),            weight:20},
+    {name:'Deception Index',   val:traitMap['Deception Index']||0,           weight:15},
+    {name:'Aggression Index',  val:traitMap['Aggression Index']||0,          weight:15},
+    {name:'Risk Tolerance',    val:traitMap['Risk Tolerance']||0,            weight:12},
+    {name:'Network Depth',     val:traitMap['Network Depth']||0,             weight:8},
+  ];
+  document.getElementById('factor-list').innerHTML = factors.map(f => {
+    const fc2 = f.val>=75?'h':f.val>=45?'m':'l';
+    return `<div class="factor-item">
+      <div class="factor-name">${f.name}</div>
+      <div class="factor-track"><div class="factor-fill ${fc2}" style="width:${f.val}%"></div></div>
+      <div class="factor-val ${fc2}">${f.val}</div>
+    </div>`;
+  }).join('');
+
+  // ── NEXT CRIME PREDICTION ──
+  const crimeMap = {
+    'BP-EVADE-7': [{type:'Obstruction of Justice',prob:82,reason:'History of evading law enforcement. Counter-surveillance traits at peak levels.'},{type:'Identity Fraud',prob:65,reason:'High social mimicry score enables persona switching.'}],
+    'BP-AGGR-2':  [{type:'Assault / GBH',prob:79,reason:'Aggression index elevated. Previous violence logged.'},{type:'Armed Robbery',prob:61,reason:'Risk tolerance combined with aggression creates armed threat profile.'}],
+    'BP-FRAUD-4': [{type:'Wire Fraud',prob:75,reason:'Financial anomaly patterns consistent with repeat digital fraud.'},{type:'Money Laundering',prob:58,reason:'Network depth suggests access to shell structures.'}],
+    'BP-PLAN-9':  [{type:'Conspiracy / Burglary',prob:71,reason:'Planning index high. Prior coordinated entry recorded.'},{type:'Possession of Stolen Property',prob:55,reason:'Mobility pattern aligns with goods redistribution behavior.'}],
+    'BP-SURVL-1': [{type:'Trespass',prob:60,reason:'Passive surveillance behaviour precedes boundary violations.'},{type:'Stalking',prob:44,reason:'Surveillance trait combined with low aggression suggests covert tracking.'}],
+    'BP-NET-3':   [{type:'Conspiracy',prob:68,reason:'Network depth indicates facilitation of group criminal activity.'},{type:'Handling Stolen Goods',prob:52,reason:'Network links to known fraud and theft subjects.'}],
+  };
+  const predictions = crimeMap[patternCode] || [{type:'Unknown',prob:50,reason:'Insufficient pattern data.'}];
+  document.getElementById('next-crime-body').innerHTML = predictions.map(p => {
+    const pc = p.prob>=65?'h':p.prob>=45?'m':'l';
+    return `<div class="next-crime-box">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;">
+        <div class="nc-type">${p.type}</div>
+        <div class="nc-prob ${pc}">${p.prob}%</div>
+      </div>
+      <div class="nc-reason">${p.reason}</div>
+    </div>`;
+  }).join('');
+
+  // ── VERDICT ──
+  const vClass  = riskScore>=80?'critical':riskScore>=65?'high':riskScore>=45?'medium':'low';
+  const vTitles = {critical:'IMMEDIATE ACTION REQUIRED',high:'ELEVATED MONITORING REQUIRED',medium:'CONTINUED SURVEILLANCE',low:'ROUTINE MONITORING'};
+  const vDescs  = {
+    critical:`Subject ${sid} presents a critical reoffence risk. With a risk score of ${riskScore}/100 and ${convictions} prior conviction(s), immediate intervention is recommended. Assign to high-priority watch list and escalate to senior analyst.`,
+    high:`Subject ${sid} shows elevated risk indicators. Risk score of ${riskScore}/100 with active behavioral patterns suggests likely criminal activity within 60 days. Increase monitoring frequency.`,
+    medium:`Subject ${sid} shows moderate risk indicators. Risk score of ${riskScore}/100. Standard monitoring protocols should continue. Review again in 30 days.`,
+    low:`Subject ${sid} presents low immediate risk. Risk score of ${riskScore}/100. Maintain routine check-ins and update profile if new incidents are logged.`,
+  };
+  const vActions = {critical:'ESCALATE NOW',high:'INCREASE MONITORING',medium:'CONTINUE MONITORING',low:'ROUTINE CHECK'};
+  document.getElementById('verdict-box').innerHTML = `
+    <div class="verdict-box ${vClass}">
+      <div class="verdict-title ${vClass}">${vTitles[vClass]}</div>
+      <div class="verdict-desc">${vDescs[vClass]}</div>
+      <div class="verdict-action ${vClass}">${vActions[vClass]}</div>
+    </div>`;
+
+  // ── PAST CRIMES ──
+  const pastCrimes = db.exec(`SELECT crime_type, description, date_logged, location, case_ref, verdict FROM crimes WHERE subject_id=? ORDER BY date_logged DESC`, [sid]);
+  const tbody = document.getElementById('pred-crimes-tbody');
+  tbody.innerHTML = '';
+  if (pastCrimes.length && pastCrimes[0].values.length) {
+    const rows = pastCrimes[0].values;
+    document.getElementById('pred-crime-count').textContent = `${rows.length} RECORD${rows.length!==1?'S':''}`;
+    rows.forEach(c => {
+      const vclass = c[5]==='Convicted'?'flagged':c[5]==='Under Trial'?'active':'monitor';
+      tbody.innerHTML += `<tr>
+        <td style="font-family:'Black Ops One',sans-serif;font-size:11px;color:#ffcc44;">${c[0]}</td>
+        <td style="font-size:10px;color:#ffcc44;max-width:280px;white-space:normal;line-height:1.4;">${c[1]}</td>
+        <td style="font-size:10px;color:#ffcc44;">${c[2]}</td>
+        <td style="font-size:10px;color:#ffcc44;">${c[3]}</td>
+        <td style="font-size:10px;color:#ffcc44;">${c[4]}</td>
+        <td><span class="stag ${vclass}">${c[5]}</span></td>
+      </tr>`;
+    });
+  } else {
+    document.getElementById('pred-crime-count').textContent = '0 RECORDS';
+    tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;padding:16px;font-size:11px;color:#ffcc44;">No crime records found for this subject.</td></tr>`;
+  }
+}
+
+function drawGauge(score) {
+  const svg = document.getElementById('gauge-svg');
+  const cx=90, cy=90, r=75;
+  const startAngle = Math.PI;
+  const endAngle   = 2*Math.PI;
+  const scoreAngle = startAngle + (score/100)*(endAngle-startAngle);
+  const toXY = (angle, radius) => [cx + radius*Math.cos(angle), cy + radius*Math.sin(angle)];
+  const arcPath = (sa, ea, ra) => {
+    const [x1,y1]=toXY(sa,ra), [x2,y2]=toXY(ea,ra);
+    const large = ea-sa>Math.PI?1:0;
+    return `M${x1},${y1} A${ra},${ra} 0 ${large},1 ${x2},${y2}`;
+  };
+  const color = score>=75?'#cc2200':score>=50?'#ffcc44':'#7ab840';
+  svg.innerHTML = `
+    <path d="${arcPath(startAngle,endAngle,r)}" fill="none" stroke="#1a0f02" stroke-width="10"/>
+    <path d="${arcPath(startAngle,scoreAngle,r)}" fill="none" stroke="${color}" stroke-width="10" stroke-linecap="round" style="filter:drop-shadow(0 0 4px ${color})"/>
+    <text x="${cx}" y="${cy-10}" text-anchor="middle" font-family="Courier Prime" font-size="9" fill="#ffcc44" letter-spacing="2">RISK</text>
+  `;
+}
+
+tick(); setInterval(tick, 1000);
+</script>
+</body>
+</html>
